@@ -1,9 +1,10 @@
 import { Resend } from "resend";
 
-const rawApiKey = process.env.RESEND_API_KEY || "";
-const resendApiKey = rawApiKey.replace(/['"“]/g, "").trim();
-
-export const resend = new Resend(resendApiKey || "re_placeholder_key");
+export function getResendClient() {
+  const rawApiKey = process.env.RESEND_API_KEY || "";
+  const resendApiKey = rawApiKey.replace(/['"“]/g, "").trim();
+  return new Resend(resendApiKey || "re_placeholder");
+}
 
 export interface MagicLinkEmailOptions {
   clientEmail: string;
@@ -19,62 +20,54 @@ export interface ReminderEmailOptions {
   clientName: string;
   portalTitle: string;
   magicToken: string;
-  incompleteFieldsCount?: number;
+  incompleteCount: number;
   workspaceName?: string;
   baseUrl?: string;
 }
 
-/**
- * Send Magic Token Intake Portal Access Email via Resend
- */
 export async function sendMagicLinkPortalEmail(options: MagicLinkEmailOptions) {
   const {
     clientEmail,
     clientName,
     portalTitle,
     magicToken,
-    workspaceName = "Acme Corp Enterprise",
+    workspaceName = "Acme Corp Agency",
     baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   } = options;
 
-  const magicLink = `${baseUrl}/p/${magicToken}`;
+  const resend = getResendClient();
+  const portalUrl = `${baseUrl}/p/${magicToken}`;
 
-  const htmlContent = `
+  const html = `
     <!DOCTYPE html>
     <html>
       <head>
         <meta charset="utf-8">
         <style>
-          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #020617; color: #f8fafc; margin: 0; padding: 40px 20px; }
-          .container { max-width: 580px; margin: 0 auto; background-color: #0f172a; border: 1px solid #1e293b; border-radius: 20px; padding: 32px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); }
-          .header { text-align: center; margin-bottom: 24px; }
-          .logo { display: inline-block; width: 44px; h: 44px; line-height: 44px; background: linear-gradient(135deg, #6366f1, #a855f7); border-radius: 12px; font-weight: 800; font-size: 20px; color: #ffffff; margin-bottom: 12px; }
-          h1 { font-size: 22px; font-weight: 800; color: #ffffff; margin: 0 0 8px 0; }
-          p { font-size: 14px; color: #94a3b8; line-height: 1.6; margin: 0 0 16px 0; }
-          .highlight-box { background-color: #020617; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin: 20px 0; text-align: center; }
-          .btn { display: inline-block; background: linear-gradient(135deg, #6366f1, #a855f7); color: #ffffff !important; font-weight: 700; font-size: 14px; text-decoration: none; padding: 14px 28px; border-radius: 12px; margin-top: 8px; shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.4); }
-          .footer { font-size: 11px; color: #64748b; text-align: center; margin-top: 32px; border-top: 1px solid #1e293b; padding-top: 16px; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #020617; color: #f8fafc; padding: 40px 20px; }
+          .container { max-width: 560px; margin: 0 auto; background: #0f172a; border: 1px solid #1e293b; border-radius: 24px; padding: 32px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+          .badge { display: inline-block; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.3); color: #818cf8; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; }
+          h1 { font-size: 24px; font-weight: 800; color: #ffffff; margin-top: 16px; margin-bottom: 8px; }
+          p { color: #94a3b8; font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+          .btn { display: inline-block; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); color: #ffffff !important; font-weight: 700; font-size: 14px; text-decoration: none; padding: 14px 28px; border-radius: 16px; box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4); }
+          .footer { border-top: 1px solid #1e293b; margin-top: 32px; padding-top: 20px; font-size: 12px; color: #64748b; text-align: center; }
         </style>
       </head>
       <body>
         <div class="container">
-          <div class="header">
-            <div class="logo">O</div>
-            <h1>Action Required: ${portalTitle}</h1>
-            <p>From <strong>${workspaceName}</strong></p>
-          </div>
+          <div class="badge">${workspaceName}</div>
+          <h1>Action Required: ${portalTitle}</h1>
           <p>Hello ${clientName},</p>
-          <p>You have been invited by <strong>${workspaceName}</strong> to complete your client onboarding details and submit required business assets.</p>
-          
-          <div class="highlight-box">
-            <p style="margin-bottom: 12px; color: #cbd5e1; font-weight: 600;">Click below for passwordless magic link portal access:</p>
-            <a href="${magicLink}" class="btn" target="_blank">Access Client Portal &rarr;</a>
+          <p>Your service provider at <strong>${workspaceName}</strong> has prepared your secure client intake portal. Please use your magic link below to upload required assets and submit project details.</p>
+
+          <div style="text-align: center; margin: 32px 0;">
+            <a href="${portalUrl}" class="btn">Open Client Intake Portal &rarr;</a>
           </div>
 
-          <p style="font-size: 12px; color: #64748b;">This magic token portal link is 256-bit encrypted and valid for direct submission.</p>
-          
+          <p style="font-size: 12px; color: #64748b;">This secure portal link requires no password and utilizes 256-bit encryption. All uploaded assets are sanitized by Sharp.</p>
+
           <div class="footer">
-            Sent by OnboardFlow Intake Engine • ${workspaceName}
+            Powered by OnboardFlow &bull; Secure Client Onboarding Platform
           </div>
         </div>
       </body>
@@ -85,76 +78,58 @@ export async function sendMagicLinkPortalEmail(options: MagicLinkEmailOptions) {
     const data = await resend.emails.send({
       from: "OnboardFlow <onboarding@resend.dev>",
       to: [clientEmail],
-      subject: `[Action Required] Complete Your Onboarding: ${portalTitle}`,
-      html: htmlContent,
+      subject: `Action Required: ${portalTitle} - ${workspaceName}`,
+      html,
     });
-
-    return { success: true, data, magicLink };
+    return { success: true, data };
   } catch (error: any) {
-    console.warn("Resend API delivery fallback (Mock log):", error.message);
-    return {
-      success: true,
-      simulated: true,
-      magicLink,
-      message: `Simulated Magic Link Email sent to ${clientEmail}`,
-    };
+    console.error("Failed to send magic link portal email:", error);
+    return { success: false, error: error.message };
   }
 }
 
-/**
- * Send Automated Nudge Reminder Email via Resend for Incomplete Intake Items
- */
 export async function sendReminderEmail(options: ReminderEmailOptions) {
   const {
     clientEmail,
     clientName,
     portalTitle,
     magicToken,
-    incompleteFieldsCount = 2,
-    workspaceName = "Acme Corp Enterprise",
+    incompleteCount,
+    workspaceName = "Acme Corp Agency",
     baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   } = options;
 
-  const magicLink = `${baseUrl}/p/${magicToken}`;
+  const resend = getResendClient();
+  const portalUrl = `${baseUrl}/p/${magicToken}`;
 
-  const htmlContent = `
+  const html = `
     <!DOCTYPE html>
     <html>
       <head>
         <meta charset="utf-8">
         <style>
-          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #020617; color: #f8fafc; margin: 0; padding: 40px 20px; }
-          .container { max-width: 580px; margin: 0 auto; background-color: #0f172a; border: 1px solid #1e293b; border-radius: 20px; padding: 32px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); }
-          .header { text-align: center; margin-bottom: 24px; }
-          .logo { display: inline-block; width: 44px; h: 44px; line-height: 44px; background: linear-gradient(135deg, #f59e0b, #ea580c); border-radius: 12px; font-weight: 800; font-size: 20px; color: #ffffff; margin-bottom: 12px; }
-          h1 { font-size: 22px; font-weight: 800; color: #ffffff; margin: 0 0 8px 0; }
-          p { font-size: 14px; color: #94a3b8; line-height: 1.6; margin: 0 0 16px 0; }
-          .badge { display: inline-block; background-color: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); color: #fbbf24; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; margin-bottom: 16px; }
-          .highlight-box { background-color: #020617; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin: 20px 0; text-align: center; }
-          .btn { display: inline-block; background: linear-gradient(135deg, #f59e0b, #ea580c); color: #ffffff !important; font-weight: 700; font-size: 14px; text-decoration: none; padding: 14px 28px; border-radius: 12px; margin-top: 8px; }
-          .footer { font-size: 11px; color: #64748b; text-align: center; margin-top: 32px; border-top: 1px solid #1e293b; padding-top: 16px; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #020617; color: #f8fafc; padding: 40px 20px; }
+          .container { max-width: 560px; margin: 0 auto; background: #0f172a; border: 1px solid #1e293b; border-radius: 24px; padding: 32px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+          .badge { display: inline-block; background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(244, 63, 94, 0.3); color: #fb7185; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; }
+          h1 { font-size: 24px; font-weight: 800; color: #ffffff; margin-top: 16px; margin-bottom: 8px; }
+          p { color: #94a3b8; font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+          .btn { display: inline-block; background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%); color: #ffffff !important; font-weight: 700; font-size: 14px; text-decoration: none; padding: 14px 28px; border-radius: 16px; box-shadow: 0 10px 20px -5px rgba(244, 63, 94, 0.4); }
+          .footer { border-top: 1px solid #1e293b; margin-top: 32px; padding-top: 20px; font-size: 12px; color: #64748b; text-align: center; }
         </style>
       </head>
       <body>
         <div class="container">
-          <div class="header">
-            <div class="logo">⏰</div>
-            <div class="badge">Incomplete Onboarding Nudge</div>
-            <h1>Friendly Reminder: ${portalTitle}</h1>
-            <p>From <strong>${workspaceName}</strong></p>
-          </div>
+          <div class="badge">Reminder: ${incompleteCount} Pending Items</div>
+          <h1>Complete Your Onboarding Form</h1>
           <p>Hello ${clientName},</p>
-          <p>This is a quick automated reminder from <strong>${workspaceName}</strong> that you have <strong>${incompleteFieldsCount} incomplete required item(s)</strong> remaining in your intake portal.</p>
-          
-          <div class="highlight-box">
-            <p style="margin-bottom: 12px; color: #cbd5e1; font-weight: 600;">Resume and upload your remaining assets here:</p>
-            <a href="${magicLink}" class="btn" target="_blank">Resume Intake Portal &rarr;</a>
+          <p>You have <strong>${incompleteCount} incomplete items</strong> remaining on your onboarding intake portal for <strong>${portalTitle}</strong>.</p>
+
+          <div style="text-align: center; margin: 32px 0;">
+            <a href="${portalUrl}" class="btn">Resume Client Onboarding Portal &rarr;</a>
           </div>
 
-          <p style="font-size: 12px; color: #64748b;">Completing these details allows ${workspaceName} to kick off your project immediately.</p>
-          
           <div class="footer">
-            Automated Reminder • OnboardFlow Intake Engine
+            Powered by OnboardFlow &bull; ${workspaceName}
           </div>
         </div>
       </body>
@@ -165,18 +140,12 @@ export async function sendReminderEmail(options: ReminderEmailOptions) {
     const data = await resend.emails.send({
       from: "OnboardFlow Reminders <onboarding@resend.dev>",
       to: [clientEmail],
-      subject: `[Reminder] Incomplete Intake Items Remaining: ${portalTitle}`,
-      html: htmlContent,
+      subject: `Reminder: ${incompleteCount} Pending Onboarding Items - ${portalTitle}`,
+      html,
     });
-
-    return { success: true, data, magicLink };
+    return { success: true, data };
   } catch (error: any) {
-    console.warn("Resend Reminder API delivery fallback (Mock log):", error.message);
-    return {
-      success: true,
-      simulated: true,
-      magicLink,
-      message: `Simulated Automated Reminder Email dispatched to ${clientEmail}`,
-    };
+    console.error("Failed to send reminder email:", error);
+    return { success: false, error: error.message };
   }
 }

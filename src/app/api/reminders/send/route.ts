@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
       portalTitle: portalTitle || "Client Intake Portal",
       magicToken,
       workspaceName: workspaceName || "Acme Corp Enterprise",
-      incompleteFieldsCount: missingFieldsCount || 2,
+      incompleteCount: missingFieldsCount || 2,
     });
 
     return NextResponse.json({
