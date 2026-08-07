@@ -19,8 +19,8 @@ import {
 export default function LoginPage() {
   const router = useRouter();
   const [authMethod, setAuthMethod] = useState<"password" | "magic">("password");
-  const [email, setEmail] = useState("provider@acme.com");
-  const [password, setPassword] = useState("password123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [magicSent, setMagicSent] = useState(false);
