@@ -1,0 +1,154 @@
+// Prisma Schema for OnboardFlow
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum FieldType {
+  TEXT
+  LONG_TEXT
+  NUMBER
+  EMAIL
+  DATE
+  FILE_UPLOAD
+  MULTI_FILE
+  SELECT
+  CHECKBOX
+}
+
+enum PortalStatus {
+  DRAFT
+  SENT
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  templates Template[]
+  portals   Portal[]
+}
+
+model User {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String?
+  role        String    @default("MEMBER")
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  createdTemplates Template[] @relation("CreatedTemplates")
+  createdPortals   Portal[]   @relation("CreatedPortals")
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User      @relation("CreatedTemplates", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  fields  TemplateField[]
+  portals Portal[]
+}
+
+model TemplateField {
+  id              String    @id @default(cuid())
+  templateId      String
+  template        Template  @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  label           String
+  description     String?
+  fieldType       String
+  required        Boolean   @default(false)
+  validationRules String?   // JSON string
+  order           Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  values SubmissionValue[]
+}
+
+model Portal {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  templateId  String
+  template    Template     @relation(fields: [templateId], references: [id])
+  createdById String
+  createdBy   User         @relation("CreatedPortals", fields: [createdById], references: [id])
+  magicToken  String       @unique @default(cuid())
+  clientName  String
+  clientEmail String
+  status      String       @default("SENT")
+  expiresAt   DateTime?
+  submittedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  submissions Submission[]
+}
+
+model Submission {
+  id          String            @id @default(cuid())
+  portalId    String
+  portal      Portal            @relation(fields: [portalId], references: [id], onDelete: Cascade)
+  clientNotes String?
+  submittedAt DateTime          @default(now())
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  values SubmissionValue[]
+}
+
+model SubmissionValue {
+  id           String        @id @default(cuid())
+  submissionId String
+  submission   Submission    @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  fieldId      String
+  field        TemplateField @relation(fields: [fieldId], references: [id])
+  textValue    String?
+  jsonValue    String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  files UploadedFile[]
+}
+
+model UploadedFile {
+  id                String          @id @default(cuid())
+  submissionValueId String
+  submissionValue   SubmissionValue @relation(fields: [submissionValueId], references: [id], onDelete: Cascade)
+  filename          String
+  fileUrl           String
+  mimeType          String
+  sizeBytes         Int
+  metadata          String?         // JSON string
+  sanitized         Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+}
